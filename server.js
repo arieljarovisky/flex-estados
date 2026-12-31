@@ -38,6 +38,9 @@ export function crearApp(cfg) {
     icons: [192, 512].flatMap((n) => ['any', 'maskable'].map((purpose) => ({ src: `/icono-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose }))),
   })];
 
+  // Demo pública con pedidos inventados: no lee la base ni usa la sesión.
+  const demo = readFileSync(new URL('./demo/demo.html', import.meta.url));
+
   const cartel = (titulo, texto, boton = '') => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(titulo)}</title><link rel="stylesheet" href="/estilo.css"></head><body><main class="puerta"><p class="marca">${esc(cfg.agencia)}</p><h1>${esc(titulo)}</h1><p>${esc(texto)}</p>${boton}</main></body></html>`;
 
   async function cuerpo(req) {
@@ -58,6 +61,9 @@ export function crearApp(cfg) {
     res.setHeader('Content-Security-Policy', "default-src 'self'; frame-ancestors 'none'; base-uri 'none'");
 
     if (ruta === '/salud') return json({ ok: true });
+    if (metodo === 'GET' && ruta === '/demo') return enviar(200, 'text/html', demo, {
+      'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-forms allow-modals",
+    });
     if (metodo === 'GET' && estaticos[ruta]) return enviar(200, ...estaticos[ruta], { 'Cache-Control': 'no-cache' });
 
     if (ruta === '/ml/avisos' && metodo === 'POST') {

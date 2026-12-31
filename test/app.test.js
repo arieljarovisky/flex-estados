@@ -161,3 +161,11 @@ test('sin la app de Mercado Libre configurada, el link lo explica', async (t) =>
   const r = await fetch(`${base}/conectar/${app.db.vendedores()[0].invitacion}/ir`);
   assert.equal(r.status, 503); assert.match(await r.text(), /Todavía no está lista/);
 });
+
+test('la demo es pública y no toca datos reales', async (t) => {
+  const { base } = await preparar(t);
+  const r = await fetch(base + '/demo');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
+  assert.match(await r.text(), /API_DEMO/);
+});

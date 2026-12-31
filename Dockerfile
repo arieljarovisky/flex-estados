@@ -4,4 +4,5 @@ ENV NODE_ENV=production
 COPY package.json server.js ./
 COPY lib ./lib
 COPY public ./public
+COPY demo/demo.html ./demo/demo.html
 CMD ["node","server.js"]
