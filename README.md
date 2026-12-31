@@ -16,6 +16,10 @@ Necesita Node 22.13 o más nuevo. No tiene dependencias que instalar.
 
 Cada agencia va en su propia instalación, con su base y su clave.
 
+### Compartir la app de Mercado Libre con otro sistema
+
+Agregá el Redirect URI a la app existente sin borrar el que tiene y poné `ML_APP_COMPARTIDA=1`. Las notificaciones van a una sola dirección, así que quedan para el otro sistema; esta app se entera de los cambios en la revisión de cada 3 minutos.
+
 ## Instalarla en el celular
 
 Es una PWA: en Android y en computadora aparece el botón Instalar; en iPhone, Compartir → Agregar a inicio. Necesita https. Sin señal la app abre igual y avisa, pero los pedidos no se guardan en el teléfono porque tienen datos de compradores.

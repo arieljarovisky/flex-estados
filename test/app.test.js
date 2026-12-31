@@ -7,7 +7,7 @@ import { crearApp } from '../server.js';
 const escuchar = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));
 const hoy = new Date().toISOString();
 
-async function preparar(t) {
+async function preparar(t, extra = {}) {
   const m = { envios: {}, ordenes: [], tokens: 0, vigente: '', caido: false, rechazaRefresh: false, usuario: 77, revocado: false };
   const falso = createServer(async (req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -31,7 +31,7 @@ async function preparar(t) {
     return m.envios[id] ? j({ id: Number(id), ...m.envios[id] }) : j({}, 404);
   });
   const api = await escuchar(falso);
-  const app = crearApp({ url: 'http://agencia.test', secreto: 's', usuario: 'motos', clave: 'buena', agencia: 'Motos <b>', base: ':memory:', appId: 'app', appSecret: 'sec', ml: { api, auth: 'http://auth.test', pausa: 1, log: { warn() {} } } });
+  const app = crearApp({ url: 'http://agencia.test', secreto: 's', usuario: 'motos', clave: 'buena', agencia: 'Motos <b>', base: ':memory:', appId: 'app', appSecret: 'sec', ml: { api, auth: 'http://auth.test', pausa: 1, log: { warn() {} } }, ...extra });
   const base = await escuchar(app.servidor);
   t.after(() => { falso.close(); app.servidor.close(); falso.closeAllConnections(); app.servidor.closeAllConnections(); });
   let cookie = '';
@@ -168,4 +168,15 @@ test('la demo es pública y no toca datos reales', async (t) => {
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
   assert.match(await r.text(), /API_DEMO/);
+});
+
+test('con la app compartida, quitar un vendedor no le revoca el permiso', async (t) => {
+  const { m, app, pedir, entrar, conectar } = await preparar(t, { appCompartida: true });
+  await entrar();
+  const { id } = await (await pedir('/api/vendedores', 'POST', { nombre: 'A' })).json();
+  await conectar((await (await pedir('/api/vendedores')).json())[0].link);
+  await listo(app, id);
+  assert.equal((await pedir('/api/vendedores/' + id, 'DELETE')).status, 200);
+  assert.equal(m.revocado, false);
+  assert.equal(app.db.vendedor(id), undefined);
 });
