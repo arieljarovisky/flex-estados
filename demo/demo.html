@@ -53,7 +53,8 @@ header :focus-visible{outline-color:var(--salir)}
 .filtros.buscando #periodos{opacity:.45}
 .aviso{background:var(--plano);padding:12px 16px;font-weight:600}
 .linea{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--gris);border-bottom:3px solid var(--tinta)}
-.linea button{padding-right:0}
+.linea{flex-wrap:wrap;padding-block:4px}.linea span{flex:1 1 200px}.linea .tenue{padding-right:0}.linea .boton{min-height:44px}
+.entrega button{display:block;margin-left:auto;padding:0;color:inherit}
 #lista li{display:grid;grid-template-columns:210px minmax(0,1.6fr) minmax(0,1fr) 150px;gap:4px 24px;padding:14px 0;border-bottom:1px solid var(--raya);align-items:start}
 #lista strong{font-weight:700;font-size:17px;overflow-wrap:anywhere}
 #lista small{display:block;font-size:14px;color:var(--gris);overflow-wrap:anywhere}
@@ -78,7 +79,7 @@ header :focus-visible{outline-color:var(--salir)}
 .puerta form{display:grid;gap:8px}.puerta label{font-weight:600}.puerta .boton{margin-top:8px}
 dialog{border:0;padding:24px;max-width:min(440px,calc(100vw - 32px));background:var(--fondo);color:var(--tinta)}
 dialog::backdrop{background:#000a}
-dialog p{margin:10px 0 20px}dialog div{display:flex;gap:10px;justify-content:flex-end}
+dialog p{margin:10px 0 20px}dialog div{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 
 @media(max-width:900px){
  .filtros{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#periodos{grid-column:1/-1}#periodos button{flex:1;padding:0 6px}
@@ -127,7 +128,7 @@ dialog p{margin:10px 0 20px}dialog div{display:flex;gap:10px;justify-content:fle
       <input id="q" type="search" placeholder="Nombre, dirección o n° de venta" aria-label="Buscar" autocomplete="off">
     </div>
     <p id="aviso" class="aviso" role="status" hidden></p>
-    <p class="linea"><span id="resumen" role="status"></span><button id="actualizar" class="tenue">Actualizar</button></p>
+    <p class="linea"><span id="resumen" role="status"></span><button id="imprimir" class="boton" hidden></button><button id="actualizar" class="tenue">Actualizar</button></p>
     <ul id="lista"></ul>
     <p class="nota">Demo con pedidos inventados.</p>
     <button id="mas" class="boton claro" hidden>Mostrar más</button>
@@ -149,6 +150,11 @@ dialog p{margin:10px 0 20px}dialog div{display:flex;gap:10px;justify-content:fle
   <h2 id="q-titulo"></h2>
   <p>Se desconecta su cuenta y sus pedidos dejan de verse acá. En Mercado Libre no se borra nada.</p>
   <div><button id="q-no" class="boton claro">Cancelar</button><button id="q-si" class="boton peligro">Quitar</button></div>
+</dialog>
+<dialog id="etiquetas" aria-labelledby="t-titulo">
+  <h2 id="t-titulo"></h2>
+  <p id="t-texto" role="status"></p>
+  <div><button id="t-cerrar" class="boton claro">Cancelar</button><button id="t-seguir" class="boton">Continuar</button><button id="t-compartir" class="boton claro" hidden>Compartir</button><a id="t-abrir" class="boton" target="_blank" hidden>Abrir PDF</a></div>
 </dialog>
 <dialog id="instalar-ios" aria-labelledby="i-titulo">
   <h2 id="i-titulo">Instalar en iPhone o iPad</h2>
@@ -235,6 +241,9 @@ function clasificar(status, substatus) {
 /** Terminó: Mercado Libre ya no lo va a mover. */
 const terminado = (status) => ['delivered', 'cancelled', 'not_delivered'].includes(norm(status));
 
+/** Mercado Libre entrega la etiqueta solo mientras el envío está listo para despachar. */
+const etiqueta = (p) => (norm(p.status) !== 'ready_to_ship' ? null : { ready_to_print: 'sin_imprimir', printed: 'impresa' }[norm(p.substatus)] ?? null);
+
 const fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' });
 const dia = (fecha) => {
   const d = new Date(fecha ?? NaN);
@@ -266,7 +275,7 @@ function filtrar(pedidos, f = {}, ahora = new Date()) {
     if (f.vendedor && String(p.vendedor_id) !== String(f.vendedor)) continue;
     // Al buscar se mira todo, sin importar el período elegido.
     if (q ? !sinAcentos([p.cliente, p.venta, p.envio, p.direccion, p.vendedor].join(' ')).includes(q) : !enPeriodo(p, periodo, ahora)) continue;
-    base.push({ ...p, ...clasificar(p.status, p.substatus), atrasado: atrasado(p, ahora), dia: diaEntrega(p) });
+    base.push({ ...p, ...clasificar(p.status, p.substatus), etiqueta: etiqueta(p), atrasado: atrasado(p, ahora), dia: diaEntrega(p) });
   }
   const cantidades = { todos: base.length };
   for (const [g] of GRUPOS) cantidades[g] = base.filter((p) => p.grupo === g).length;
@@ -274,7 +283,9 @@ function filtrar(pedidos, f = {}, ahora = new Date()) {
   const lista = base
     .filter((p) => !f.estado || p.grupo === f.estado)
     .sort((a, b) => b.atrasado - a.atrasado || orden[a.grupo] - orden[b.grupo] || (orden[a.grupo] < 3 ? 1 : -1) * String(a.dia).localeCompare(String(b.dia)) || String(a.vendido).localeCompare(String(b.vendido)));
-  return { cantidades, total: lista.length, pedidos: lista.slice(0, Number(f.limite) || 200) };
+  // Las pendientes de imprimir siguen los mismos filtros, aunque no entren en la página.
+  const sinImprimir = lista.filter((p) => p.etiqueta === 'sin_imprimir').map((p) => p.envio);
+  return { cantidades, sinImprimir, total: lista.length, pedidos: lista.slice(0, Number(f.limite) || 200) };
 }
 
 // Reemplaza al servidor en la demo: mismos filtros, datos inventados.
@@ -307,7 +318,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const UNO = { por_salir: 'Por salir', en_camino: 'En camino', problema: 'Con problema', entregado: 'Entregado', cancelado: 'Cancelado' };
 const f = { estado: '', periodo: 'hoy', vendedor: '', q: '', limite: 200 };
-let pedido = 0, aQuitar = null;
+let pedido = 0, aQuitar = null, pendientes = [];
 
 async function api(ruta, metodo = 'GET', datos) {
   if (globalThis.API_DEMO) return globalThis.API_DEMO(ruta, metodo, datos);
@@ -332,7 +343,7 @@ const fila = (p) => `<li>
   <span class="sello" data-g="${p.grupo}">${esc(p.grupo === 'problema' ? p.detalle : UNO[p.grupo])}</span>
   <div><strong>${esc(p.cliente)}</strong><small>${esc(p.direccion || 'Mercado Libre todavía no muestra la dirección')}</small></div>
   <div>${esc(p.vendedor)}<small>Venta ${esc(p.venta)} · ${p.unidades} ${p.unidades === 1 ? 'unidad' : 'unidades'}</small></div>
-  <div class="entrega"><span class="${p.atrasado ? 'tarde' : ''}">${p.atrasado ? 'Atrasado, era ' + fecha(p.dia).toLowerCase() : fecha(p.dia)}</span>${p.grupo !== 'problema' && p.detalle ? `<small>${esc(p.detalle)}</small>` : ''}</div>
+  <div class="entrega"><span class="${p.atrasado ? 'tarde' : ''}">${p.atrasado ? 'Atrasado, era ' + fecha(p.dia).toLowerCase() : fecha(p.dia)}</span>${p.grupo !== 'problema' && p.detalle ? `<small>${esc(p.detalle)}</small>` : ''}${p.etiqueta ? `<button class="tenue" data-etiqueta="${esc(p.envio)}" data-estado="${p.etiqueta}" aria-label="Ver etiqueta de ${esc(p.cliente)}">Ver etiqueta</button>` : ''}</div>
 </li>`;
 
 function pintarFiltros(c) {
@@ -356,6 +367,9 @@ async function cargar() {
     sel.value = f.vendedor;
     if (sel.value !== f.vendedor) { f.vendedor = ''; return cargar(); }
     $('lista').innerHTML = d.pedidos.map(fila).join('') || `<li class="vacio">${d.vendedores.length ? 'No hay pedidos con estos filtros.' : 'Todavía no hay vendedores conectados. Agregá el primero en Vendedores.'}</li>`;
+    pendientes = d.sinImprimir.slice(0, 200);
+    $('imprimir').hidden = !pendientes.length;
+    $('imprimir').textContent = pendientes.length === 1 ? 'Imprimir 1 pendiente' : `Imprimir ${pendientes.length} pendientes`;
     $('mas').hidden = d.total <= d.pedidos.length;
     $('resumen').textContent = `${d.total} ${d.total === 1 ? 'pedido' : 'pedidos'}${d.sincronizado ? ` · datos de las ${hora(d.sincronizado)}` : ''}`;
     $('aviso').hidden = !d.conError.length;
@@ -429,6 +443,55 @@ $('q-si').onclick = async () => {
   $('quitar').close();
   try { await api('/vendedores/' + aQuitar, 'DELETE'); await cargarVendedores(); } catch (err) { $('e-vendedor').textContent = err.message; }
 };
+// Etiquetas
+let elegidas = [], pdfUrl = null, pdfArchivo = null;
+const botones = (visibles) => { for (const b of ['seguir', 'compartir', 'abrir']) $('t-' + b).hidden = !visibles.includes(b); };
+async function traerEtiquetas() {
+  const envios = elegidas;
+  botones([]);
+  $('t-titulo').textContent = 'Preparando…';
+  $('t-texto').textContent = 'Pidiendo las etiquetas a Mercado Libre.';
+  try {
+    if (globalThis.API_DEMO) throw new Error('En la demo los pedidos son inventados, así que no hay etiquetas. En la app real se abre el PDF de Mercado Libre.');
+    let r;
+    try {
+      r = await fetch('/api/etiquetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ envios }) });
+    } catch { throw new Error('Sin conexión. Probá de nuevo.'); }
+    if (r.status === 401) { $('etiquetas').close(); return mostrarEntrar(); }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Algo falló. Probá de nuevo.');
+    const blob = await r.blob(), fallidas = Number(r.headers.get('X-Fallidas'));
+    if (elegidas !== envios) return; // Se cerró mientras se preparaba.
+    const n = envios.length - fallidas;
+    pdfArchivo = new File([blob], 'etiquetas.pdf', { type: 'application/pdf' });
+    pdfUrl = URL.createObjectURL(blob);
+    $('t-abrir').href = pdfUrl;
+    $('t-titulo').textContent = n === 1 ? 'Etiqueta lista' : `${n} etiquetas listas`;
+    $('t-texto').textContent = 'Abrí el PDF para verlo o imprimirlo.' + (fallidas ? ` Faltan ${fallidas}: puede que ya hayan salido o se hayan cancelado.` : '');
+    botones(navigator.canShare?.({ files: [pdfArchivo] }) ? ['compartir', 'abrir'] : ['abrir']);
+  } catch (e) {
+    if (elegidas !== envios) return;
+    $('t-titulo').textContent = 'No se pudo abrir';
+    $('t-texto').textContent = e.message;
+  }
+  $('t-cerrar').textContent = 'Cerrar';
+  cargar();
+}
+function pedirEtiquetas(envios, sinImprimir) {
+  elegidas = envios;
+  $('t-cerrar').textContent = 'Cancelar';
+  $('etiquetas').showModal();
+  if (!sinImprimir) return traerEtiquetas();
+  $('t-titulo').textContent = envios.length === 1 ? 'Etiqueta sin imprimir' : `${envios.length} etiquetas sin imprimir`;
+  $('t-texto').textContent = 'Al abrirlas, Mercado Libre las marca como impresas, también para el vendedor.';
+  botones(['seguir']);
+}
+$('t-seguir').onclick = traerEtiquetas;
+$('t-cerrar').onclick = () => $('etiquetas').close();
+$('etiquetas').onclose = () => { elegidas = []; pdfArchivo = null; if (pdfUrl) setTimeout(URL.revokeObjectURL, 60000, pdfUrl); pdfUrl = null; };
+$('t-compartir').onclick = () => navigator.share({ files: [pdfArchivo] }).catch(() => {});
+$('imprimir').onclick = () => pedirEtiquetas(pendientes, true);
+$('lista').onclick = (e) => { const b = e.target.closest('[data-etiqueta]'); if (b) pedirEtiquetas([b.dataset.etiqueta], b.dataset.estado === 'sin_imprimir'); };
+
 // Instalación como app
 const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const esIos = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);

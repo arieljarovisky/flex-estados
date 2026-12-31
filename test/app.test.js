@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { PDFDocument } from 'pdf-lib';
 import { crearApp } from '../server.js';
 
 const escuchar = (s) => new Promise((r) => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));
@@ -25,6 +26,15 @@ async function preparar(t, extra = {}) {
     if (req.method === 'DELETE') { m.revocado = true; return j({}); }
     if (u.pathname === '/users/77') return j({ nickname: 'TIENDA77' });
     if (u.pathname === '/orders/search') { const o = Number(u.searchParams.get('offset')); return j({ results: m.ordenes.slice(o, o + 50) }); }
+    if (u.pathname === '/shipment_labels') {
+      const ids = u.searchParams.get('shipment_ids').split(',');
+      m.pedidosPdf = (m.pedidosPdf ?? 0) + 1;
+      if (ids.some((x) => m.envios[x].status !== 'ready_to_ship')) return j({ message: 'not_printable' }, 400);
+      const pdf = await PDFDocument.create();
+      for (const x of ids) { pdf.addPage([283, 425]); m.envios[x].substatus = 'printed'; }
+      res.writeHead(200, { 'Content-Type': 'application/pdf' });
+      return res.end(Buffer.from(await pdf.save()));
+    }
     const id = u.pathname.split('/')[2];
     if (u.pathname.endsWith('/lead_time')) return j({ estimated_delivery_time: { date: hoy } });
     if (u.pathname.startsWith('/orders/')) { const o = m.ordenes.find((x) => String(x.id) === id); return o ? j(o) : j({}, 404); }
@@ -201,4 +211,25 @@ test('conecta y recibe avisos por las direcciones heredadas de Posta', async (t)
   await pedir('/api/integrations/mercadolibre/notifications', 'POST', { topic: 'shipments', resource: '/shipments/901', user_id: 77 });
   for (let i = 0; i < 50 && app.db.envio(901).status !== 'delivered'; i++) await new Promise((r) => setTimeout(r, 10));
   assert.equal(app.db.envio(901).status, 'delivered');
+});
+
+test('etiquetas: junta varias, aparta la que ya salió y actualiza el estado', async (t) => {
+  const { m, app, base, pedir, entrar, conectar } = await preparar(t);
+  assert.equal((await fetch(base + '/api/etiquetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"envios":["901"]}' })).status, 401);
+  await entrar();
+  const { id } = await (await pedir('/api/vendedores', 'POST', { nombre: 'A' })).json();
+  m.ordenes = [901, 902, 903, 904].map((e, i) => orden(i + 1, e));
+  m.envios = { 901: flex('ready_to_ship', 'ready_to_print'), 902: flex('ready_to_ship', 'printed'), 903: flex('ready_to_ship', 'ready_to_print'), 904: flex('shipped') };
+  await conectar((await (await pedir('/api/vendedores')).json())[0].link);
+  await listo(app, id);
+  assert.deepEqual((await (await pedir('/api/pedidos')).json()).sinImprimir.sort(), ['901', '903']);
+  m.envios[903] = flex('shipped'); // Salió después de la última lectura.
+  const r = await pedir('/api/etiquetas', 'POST', { envios: ['901', '902', '903', '904', '999'] });
+  assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'application/pdf');
+  assert.equal(r.headers.get('x-fallidas'), '3');
+  assert.equal((await PDFDocument.load(await r.arrayBuffer())).getPageCount(), 2);
+  assert.deepEqual((await (await pedir('/api/pedidos')).json()).sinImprimir, []);
+  assert.equal(app.db.envio('903').status, 'shipped');
+  assert.equal((await pedir('/api/etiquetas', 'POST', { envios: ['904'] })).status, 409);
+  assert.equal((await pedir('/api/etiquetas', 'POST', { envios: ['1/../users'] })).status, 400);
 });

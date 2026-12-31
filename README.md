@@ -1,8 +1,8 @@
 # Estados Flex
 
-Una agencia ve en una sola lista los envíos Flex de todos sus vendedores y los filtra por estado, fecha de entrega, vendedor o texto. Solo lee: no cambia nada en Mercado Libre.
+Una agencia ve en una sola lista los envíos Flex de todos sus vendedores y los filtra por estado, fecha de entrega, vendedor o texto. También abre las etiquetas de los envíos listos para despachar; al hacerlo, Mercado Libre las marca como impresas. No cambia nada más.
 
-Necesita Node 22.13 o más nuevo. No tiene dependencias que instalar.
+Necesita Node 22.13 o más nuevo. Instalá con `npm ci`.
 
 ## Publicarla en Railway
 
@@ -11,7 +11,7 @@ Necesita Node 22.13 o más nuevo. No tiene dependencias que instalar.
 3. En la app de Mercado Libre configurá:
    - Redirect URI: `https://TU-DOMINIO/conectar/listo`
    - Notificaciones: `https://TU-DOMINIO/ml/avisos`, tópicos `orders_v2` y `shipments`
-   - Permisos: lectura y acceso offline, con PKCE activado
+   - Permisos: ventas y envíos, y acceso offline, con PKCE activado
 4. Entrá, agregá un vendedor y mandale su link.
 
 Cada agencia va en su propia instalación, con su base y su clave.

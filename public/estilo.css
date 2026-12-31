@@ -46,7 +46,8 @@ header :focus-visible{outline-color:var(--salir)}
 .filtros.buscando #periodos{opacity:.45}
 .aviso{background:var(--plano);padding:12px 16px;font-weight:600}
 .linea{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--gris);border-bottom:3px solid var(--tinta)}
-.linea button{padding-right:0}
+.linea{flex-wrap:wrap;padding-block:4px}.linea span{flex:1 1 200px}.linea .tenue{padding-right:0}.linea .boton{min-height:44px}
+.entrega button{display:block;margin-left:auto;padding:0;color:inherit}
 #lista li{display:grid;grid-template-columns:210px minmax(0,1.6fr) minmax(0,1fr) 150px;gap:4px 24px;padding:14px 0;border-bottom:1px solid var(--raya);align-items:start}
 #lista strong{font-weight:700;font-size:17px;overflow-wrap:anywhere}
 #lista small{display:block;font-size:14px;color:var(--gris);overflow-wrap:anywhere}
@@ -71,7 +72,7 @@ header :focus-visible{outline-color:var(--salir)}
 .puerta form{display:grid;gap:8px}.puerta label{font-weight:600}.puerta .boton{margin-top:8px}
 dialog{border:0;padding:24px;max-width:min(440px,calc(100vw - 32px));background:var(--fondo);color:var(--tinta)}
 dialog::backdrop{background:#000a}
-dialog p{margin:10px 0 20px}dialog div{display:flex;gap:10px;justify-content:flex-end}
+dialog p{margin:10px 0 20px}dialog div{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 
 @media(max-width:900px){
  .filtros{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#periodos{grid-column:1/-1}#periodos button{flex:1;padding:0 6px}

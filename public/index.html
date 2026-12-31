@@ -47,7 +47,7 @@
       <input id="q" type="search" placeholder="Nombre, dirección o n° de venta" aria-label="Buscar" autocomplete="off">
     </div>
     <p id="aviso" class="aviso" role="status" hidden></p>
-    <p class="linea"><span id="resumen" role="status"></span><button id="actualizar" class="tenue">Actualizar</button></p>
+    <p class="linea"><span id="resumen" role="status"></span><button id="imprimir" class="boton" hidden></button><button id="actualizar" class="tenue">Actualizar</button></p>
     <ul id="lista"></ul>
     <button id="mas" class="boton claro" hidden>Mostrar más</button>
   </main>
@@ -68,6 +68,11 @@
   <h2 id="q-titulo"></h2>
   <p>Se desconecta su cuenta y sus pedidos dejan de verse acá. En Mercado Libre no se borra nada.</p>
   <div><button id="q-no" class="boton claro">Cancelar</button><button id="q-si" class="boton peligro">Quitar</button></div>
+</dialog>
+<dialog id="etiquetas" aria-labelledby="t-titulo">
+  <h2 id="t-titulo"></h2>
+  <p id="t-texto" role="status"></p>
+  <div><button id="t-cerrar" class="boton claro">Cancelar</button><button id="t-seguir" class="boton">Continuar</button><button id="t-compartir" class="boton claro" hidden>Compartir</button><a id="t-abrir" class="boton" target="_blank" hidden>Abrir PDF</a></div>
 </dialog>
 <dialog id="instalar-ios" aria-labelledby="i-titulo">
   <h2 id="i-titulo">Instalar en iPhone o iPad</h2>

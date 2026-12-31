@@ -77,6 +77,9 @@ export function clasificar(status, substatus) {
 /** Terminó: Mercado Libre ya no lo va a mover. */
 export const terminado = (status) => ['delivered', 'cancelled', 'not_delivered'].includes(norm(status));
 
+/** Mercado Libre entrega la etiqueta solo mientras el envío está listo para despachar. */
+export const etiqueta = (p) => (norm(p.status) !== 'ready_to_ship' ? null : { ready_to_print: 'sin_imprimir', printed: 'impresa' }[norm(p.substatus)] ?? null);
+
 const fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires', year: 'numeric', month: '2-digit', day: '2-digit' });
 export const dia = (fecha) => {
   const d = new Date(fecha ?? NaN);
@@ -108,7 +111,7 @@ export function filtrar(pedidos, f = {}, ahora = new Date()) {
     if (f.vendedor && String(p.vendedor_id) !== String(f.vendedor)) continue;
     // Al buscar se mira todo, sin importar el período elegido.
     if (q ? !sinAcentos([p.cliente, p.venta, p.envio, p.direccion, p.vendedor].join(' ')).includes(q) : !enPeriodo(p, periodo, ahora)) continue;
-    base.push({ ...p, ...clasificar(p.status, p.substatus), atrasado: atrasado(p, ahora), dia: diaEntrega(p) });
+    base.push({ ...p, ...clasificar(p.status, p.substatus), etiqueta: etiqueta(p), atrasado: atrasado(p, ahora), dia: diaEntrega(p) });
   }
   const cantidades = { todos: base.length };
   for (const [g] of GRUPOS) cantidades[g] = base.filter((p) => p.grupo === g).length;
@@ -116,5 +119,7 @@ export function filtrar(pedidos, f = {}, ahora = new Date()) {
   const lista = base
     .filter((p) => !f.estado || p.grupo === f.estado)
     .sort((a, b) => b.atrasado - a.atrasado || orden[a.grupo] - orden[b.grupo] || (orden[a.grupo] < 3 ? 1 : -1) * String(a.dia).localeCompare(String(b.dia)) || String(a.vendido).localeCompare(String(b.vendido)));
-  return { cantidades, total: lista.length, pedidos: lista.slice(0, Number(f.limite) || 200) };
+  // Las pendientes de imprimir siguen los mismos filtros, aunque no entren en la página.
+  const sinImprimir = lista.filter((p) => p.etiqueta === 'sin_imprimir').map((p) => p.envio);
+  return { cantidades, sinImprimir, total: lista.length, pedidos: lista.slice(0, Number(f.limite) || 200) };
 }

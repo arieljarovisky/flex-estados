@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const UNO = { por_salir: 'Por salir', en_camino: 'En camino', problema: 'Con problema', entregado: 'Entregado', cancelado: 'Cancelado' };
 const f = { estado: '', periodo: 'hoy', vendedor: '', q: '', limite: 200 };
-let pedido = 0, aQuitar = null;
+let pedido = 0, aQuitar = null, pendientes = [];
 
 async function api(ruta, metodo = 'GET', datos) {
   if (globalThis.API_DEMO) return globalThis.API_DEMO(ruta, metodo, datos);
@@ -29,7 +29,7 @@ const fila = (p) => `<li>
   <span class="sello" data-g="${p.grupo}">${esc(p.grupo === 'problema' ? p.detalle : UNO[p.grupo])}</span>
   <div><strong>${esc(p.cliente)}</strong><small>${esc(p.direccion || 'Mercado Libre todavía no muestra la dirección')}</small></div>
   <div>${esc(p.vendedor)}<small>Venta ${esc(p.venta)} · ${p.unidades} ${p.unidades === 1 ? 'unidad' : 'unidades'}</small></div>
-  <div class="entrega"><span class="${p.atrasado ? 'tarde' : ''}">${p.atrasado ? 'Atrasado, era ' + fecha(p.dia).toLowerCase() : fecha(p.dia)}</span>${p.grupo !== 'problema' && p.detalle ? `<small>${esc(p.detalle)}</small>` : ''}</div>
+  <div class="entrega"><span class="${p.atrasado ? 'tarde' : ''}">${p.atrasado ? 'Atrasado, era ' + fecha(p.dia).toLowerCase() : fecha(p.dia)}</span>${p.grupo !== 'problema' && p.detalle ? `<small>${esc(p.detalle)}</small>` : ''}${p.etiqueta ? `<button class="tenue" data-etiqueta="${esc(p.envio)}" data-estado="${p.etiqueta}" aria-label="Ver etiqueta de ${esc(p.cliente)}">Ver etiqueta</button>` : ''}</div>
 </li>`;
 
 function pintarFiltros(c) {
@@ -53,6 +53,9 @@ async function cargar() {
     sel.value = f.vendedor;
     if (sel.value !== f.vendedor) { f.vendedor = ''; return cargar(); }
     $('lista').innerHTML = d.pedidos.map(fila).join('') || `<li class="vacio">${d.vendedores.length ? 'No hay pedidos con estos filtros.' : 'Todavía no hay vendedores conectados. Agregá el primero en Vendedores.'}</li>`;
+    pendientes = d.sinImprimir.slice(0, 200);
+    $('imprimir').hidden = !pendientes.length;
+    $('imprimir').textContent = pendientes.length === 1 ? 'Imprimir 1 pendiente' : `Imprimir ${pendientes.length} pendientes`;
     $('mas').hidden = d.total <= d.pedidos.length;
     $('resumen').textContent = `${d.total} ${d.total === 1 ? 'pedido' : 'pedidos'}${d.sincronizado ? ` · datos de las ${hora(d.sincronizado)}` : ''}`;
     $('aviso').hidden = !d.conError.length;
@@ -126,6 +129,55 @@ $('q-si').onclick = async () => {
   $('quitar').close();
   try { await api('/vendedores/' + aQuitar, 'DELETE'); await cargarVendedores(); } catch (err) { $('e-vendedor').textContent = err.message; }
 };
+// Etiquetas
+let elegidas = [], pdfUrl = null, pdfArchivo = null;
+const botones = (visibles) => { for (const b of ['seguir', 'compartir', 'abrir']) $('t-' + b).hidden = !visibles.includes(b); };
+async function traerEtiquetas() {
+  const envios = elegidas;
+  botones([]);
+  $('t-titulo').textContent = 'Preparando…';
+  $('t-texto').textContent = 'Pidiendo las etiquetas a Mercado Libre.';
+  try {
+    if (globalThis.API_DEMO) throw new Error('En la demo los pedidos son inventados, así que no hay etiquetas. En la app real se abre el PDF de Mercado Libre.');
+    let r;
+    try {
+      r = await fetch('/api/etiquetas', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ envios }) });
+    } catch { throw new Error('Sin conexión. Probá de nuevo.'); }
+    if (r.status === 401) { $('etiquetas').close(); return mostrarEntrar(); }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Algo falló. Probá de nuevo.');
+    const blob = await r.blob(), fallidas = Number(r.headers.get('X-Fallidas'));
+    if (elegidas !== envios) return; // Se cerró mientras se preparaba.
+    const n = envios.length - fallidas;
+    pdfArchivo = new File([blob], 'etiquetas.pdf', { type: 'application/pdf' });
+    pdfUrl = URL.createObjectURL(blob);
+    $('t-abrir').href = pdfUrl;
+    $('t-titulo').textContent = n === 1 ? 'Etiqueta lista' : `${n} etiquetas listas`;
+    $('t-texto').textContent = 'Abrí el PDF para verlo o imprimirlo.' + (fallidas ? ` Faltan ${fallidas}: puede que ya hayan salido o se hayan cancelado.` : '');
+    botones(navigator.canShare?.({ files: [pdfArchivo] }) ? ['compartir', 'abrir'] : ['abrir']);
+  } catch (e) {
+    if (elegidas !== envios) return;
+    $('t-titulo').textContent = 'No se pudo abrir';
+    $('t-texto').textContent = e.message;
+  }
+  $('t-cerrar').textContent = 'Cerrar';
+  cargar();
+}
+function pedirEtiquetas(envios, sinImprimir) {
+  elegidas = envios;
+  $('t-cerrar').textContent = 'Cancelar';
+  $('etiquetas').showModal();
+  if (!sinImprimir) return traerEtiquetas();
+  $('t-titulo').textContent = envios.length === 1 ? 'Etiqueta sin imprimir' : `${envios.length} etiquetas sin imprimir`;
+  $('t-texto').textContent = 'Al abrirlas, Mercado Libre las marca como impresas, también para el vendedor.';
+  botones(['seguir']);
+}
+$('t-seguir').onclick = traerEtiquetas;
+$('t-cerrar').onclick = () => $('etiquetas').close();
+$('etiquetas').onclose = () => { elegidas = []; pdfArchivo = null; if (pdfUrl) setTimeout(URL.revokeObjectURL, 60000, pdfUrl); pdfUrl = null; };
+$('t-compartir').onclick = () => navigator.share({ files: [pdfArchivo] }).catch(() => {});
+$('imprimir').onclick = () => pedirEtiquetas(pendientes, true);
+$('lista').onclick = (e) => { const b = e.target.closest('[data-etiqueta]'); if (b) pedirEtiquetas([b.dataset.etiqueta], b.dataset.estado === 'sin_imprimir'); };
+
 // Instalación como app
 const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const esIos = /iPhone|iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);

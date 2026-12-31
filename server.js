@@ -52,7 +52,7 @@ export function crearApp(cfg) {
 
   async function atender(req, res) {
     const u = new URL(req.url, 'http://x'), ruta = u.pathname, metodo = req.method;
-    const enviar = (codigo, tipo, dato, extra = {}) => { res.writeHead(codigo, { 'Content-Type': /^(image|font)/.test(tipo) ? tipo : `${tipo}; charset=utf-8`, 'Cache-Control': 'no-store', ...extra }); res.end(dato); };
+    const enviar = (codigo, tipo, dato, extra = {}) => { res.writeHead(codigo, { 'Content-Type': /^(image|font|application\/pdf)/.test(tipo) ? tipo : `${tipo}; charset=utf-8`, 'Cache-Control': 'no-store', ...extra }); res.end(dato); };
     const json = (d, codigo = 200, extra) => enviar(codigo, 'application/json', JSON.stringify(d), extra);
     const html = (d, codigo = 200) => enviar(codigo, 'text/html', d);
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -97,7 +97,7 @@ export function crearApp(cfg) {
       const v = db.porInvitacion(inv[1]);
       if (!v) return html(cartel('Este link ya no sirve', 'La cuenta ya está conectada o el link fue reemplazado. Pedile uno nuevo a la agencia si hace falta.'), 404);
       if (!cfg.appId || !cfg.appSecret) return html(cartel('Todavía no está lista', 'Falta terminar de configurar la conexión con Mercado Libre. Probá más tarde con este mismo link.'), 503);
-      if (!inv[2]) return html(cartel('Conectá tu Mercado Libre', `${cfg.agencia} va a ver tus envíos Flex: estado, comprador, dirección y número de venta. No cambia nada en tu cuenta.`, `<a class="boton" href="/conectar/${inv[1]}/ir">Conectar cuenta de ${esc(v.nombre)}</a>`));
+      if (!inv[2]) return html(cartel('Conectá tu Mercado Libre', `${cfg.agencia} va a ver tus envíos Flex: estado, comprador, dirección y número de venta. También va a poder imprimir las etiquetas de esos envíos. No toca tus publicaciones ni tus ventas.`, `<a class="boton" href="/conectar/${inv[1]}/ir">Conectar cuenta de ${esc(v.nombre)}</a>`));
       const l = ml.linkAutorizacion(inv[1]);
       res.writeHead(302, { Location: l.url, 'Set-Cookie': `conexion=${l.estado}; Path=/conectar; HttpOnly; SameSite=Lax; Max-Age=900${segura}` });
       return res.end();
@@ -125,6 +125,13 @@ export function crearApp(cfg) {
         ...filtrar(db.pedidos(desde), Object.fromEntries(u.searchParams)),
         vendedores: vs.map(({ id, nombre }) => ({ id, nombre })), sincronizado: fechas[0] ?? null, conError: vs.filter((v) => v.error).map((v) => v.nombre),
       });
+    }
+    if (ruta === '/api/etiquetas' && metodo === 'POST') {
+      const { envios } = await cuerpo(req);
+      if (!Array.isArray(envios) || !envios.length || envios.length > 200 || !envios.every((x) => /^\d{1,20}$/.test(x))) return json({ error: 'Elegí entre 1 y 200 etiquetas' }, 400);
+      const r = await ml.etiquetas(envios);
+      if (!r.pdf) return json({ error: 'Mercado Libre no entregó la etiqueta. Puede que el envío ya haya salido o se haya cancelado.' }, 409);
+      return enviar(200, 'application/pdf', r.pdf, { 'X-Fallidas': String(r.fallidas.length) });
     }
     if (ruta === '/api/vendedores' && metodo === 'GET') {
       return json(db.vendedores().map(({ invitacion, ...v }) => ({ ...v, link: invitacion && `${url}/conectar/${invitacion}` })));
