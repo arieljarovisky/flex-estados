@@ -18,7 +18,9 @@ Cada agencia va en su propia instalación, con su base y su clave.
 
 ### Compartir la app de Mercado Libre con otro sistema
 
-Agregá el Redirect URI a la app existente sin borrar el que tiene y poné `ML_APP_COMPARTIDA=1`. Las notificaciones van a una sola dirección, así que quedan para el otro sistema; esta app se entera de los cambios en la revisión de cada 3 minutos.
+Poné `ML_APP_COMPARTIDA=1`. Las notificaciones van a una sola dirección: si quedan para el otro sistema, esta app se entera de los cambios en la revisión de cada 3 minutos.
+
+Esta instalación usa la app **Envios Posta** y ocupa la dirección que tenía su servidor, `envios-erp.up.railway.app`, porque es la que Mercado Libre tiene autorizada (`/api/auth/mercadolibre/callback` y `/api/integrations/mercadolibre/notifications`). Para volver a prender Posta hay que devolverle esa dirección y registrar acá una propia.
 
 ## Instalarla en el celular
 

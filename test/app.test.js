@@ -180,3 +180,25 @@ test('con la app compartida, quitar un vendedor no le revoca el permiso', async 
   assert.equal(m.revocado, false);
   assert.equal(app.db.vendedor(id), undefined);
 });
+
+test('conecta y recibe avisos por las direcciones heredadas de Posta', async (t) => {
+  const redirect = 'http://agencia.test/api/auth/mercadolibre/callback';
+  const { m, app, base, pedir, entrar } = await preparar(t, { redirect });
+  await entrar();
+  const { id } = await (await pedir('/api/vendedores', 'POST', { nombre: 'A' })).json();
+  m.ordenes = [orden(1, 901)]; m.envios = { 901: flex('ready_to_ship', 'printed') };
+  const ida = await pedir(new URL((await (await pedir('/api/vendedores')).json())[0].link).pathname + '/ir');
+  const auth = new URL(ida.headers.get('location'));
+  assert.equal(auth.searchParams.get('redirect_uri'), redirect);
+  const vuelta = await fetch(`${base}/api/auth/mercadolibre/callback?code=abc&state=${auth.searchParams.get('state')}&otro=x`, { redirect: 'manual' });
+  const destino = new URL(vuelta.headers.get('location'));
+  assert.equal(destino.origin + destino.pathname, 'http://agencia.test/conectar/listo');
+  assert.equal(destino.searchParams.has('otro'), false);
+  const fin = await fetch(base + destino.pathname + destino.search, { headers: { cookie: ida.headers.get('set-cookie').split(';')[0] } });
+  assert.equal(fin.status, 200);
+  await listo(app, id);
+  m.envios[901] = flex('delivered');
+  await pedir('/api/integrations/mercadolibre/notifications', 'POST', { topic: 'shipments', resource: '/shipments/901', user_id: 77 });
+  for (let i = 0; i < 50 && app.db.envio(901).status !== 'delivered'; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(app.db.envio(901).status, 'delivered');
+});

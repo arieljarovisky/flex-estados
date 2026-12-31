@@ -13,7 +13,7 @@ const TIPOS = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
 export function crearApp(cfg) {
   const url = cfg.url.replace(/\/$/, '');
   const db = abrirBase(cfg.base, cfg.secreto);
-  const ml = crearML({ db, appId: cfg.appId, appSecret: cfg.appSecret, redirect: `${url}/conectar/listo`, compartida: cfg.appCompartida, ...cfg.ml });
+  const ml = crearML({ db, appId: cfg.appId, appSecret: cfg.appSecret, redirect: cfg.redirect || `${url}/conectar/listo`, compartida: cfg.appCompartida, ...cfg.ml });
   const segura = url.startsWith('https') ? '; Secure' : '';
 
   // Cambiar la clave cierra todas las sesiones abiertas.
@@ -66,7 +66,13 @@ export function crearApp(cfg) {
     });
     if (metodo === 'GET' && estaticos[ruta]) return enviar(200, ...estaticos[ruta], { 'Cache-Control': 'no-cache' });
 
-    if (ruta === '/ml/avisos' && metodo === 'POST') {
+    // Direcciones que la app de Mercado Libre de Envíos Posta ya tiene autorizadas.
+    if (ruta === '/api/auth/mercadolibre/callback' && metodo === 'GET') {
+      const q = new URLSearchParams(['code', 'state', 'error'].flatMap((k) => (u.searchParams.has(k) ? [[k, u.searchParams.get(k)]] : [])));
+      res.writeHead(302, { Location: `${url}/conectar/listo?${q}`, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    if (['/ml/avisos', '/api/integrations/mercadolibre/notifications'].includes(ruta) && metodo === 'POST') {
       const a = await cuerpo(req);
       json({ ok: true });
       void ml.aviso(a);
@@ -153,7 +159,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (!e.ML_APP_ID || !e.ML_APP_SECRET) console.warn('Falta ML_APP_ID o ML_APP_SECRET: todavía no se pueden conectar vendedores');
   const { servidor, db, ml } = crearApp({
     url: e.URL_PUBLICA, secreto: e.SECRETO, usuario: e.USUARIO, clave: e.CLAVE, agencia: e.AGENCIA || 'Estados Flex',
-    base: e.BASE || './data/flex.db', appId: e.ML_APP_ID, appSecret: e.ML_APP_SECRET, appCompartida: e.ML_APP_COMPARTIDA === '1',
+    base: e.BASE || './data/flex.db', appId: e.ML_APP_ID, appSecret: e.ML_APP_SECRET, redirect: e.ML_REDIRECT_URI, appCompartida: e.ML_APP_COMPARTIDA === '1',
   });
   servidor.listen(Number(e.PORT) || 3000, () => console.log('Lista en el puerto ' + (e.PORT || 3000)));
   // Respaldo por si se pierde algún aviso de Mercado Libre.
