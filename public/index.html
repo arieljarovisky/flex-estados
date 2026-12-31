@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{AGENCIA}}</title>
+<link rel="stylesheet" href="/estilo.css">
+<!-- pwa -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icono-192.png">
+<link rel="apple-touch-icon" href="/icono-180.png">
+<meta name="theme-color" content="#0e0e0e">
+<meta name="apple-mobile-web-app-title" content="{{AGENCIA}}">
+<!-- /pwa -->
+</head>
+<body>
+<main id="entrar" class="puerta" hidden>
+  <p class="marca">{{AGENCIA}}</p>
+  <h1>Ingresar</h1>
+  <form id="f-entrar">
+    <label for="usuario">Usuario</label>
+    <input id="usuario" autocomplete="username" autocapitalize="none" required>
+    <label for="clave">Clave</label>
+    <input id="clave" type="password" autocomplete="current-password" required>
+    <p id="e-entrar" class="error" role="alert"></p>
+    <button class="boton">Entrar</button>
+  </form>
+</main>
+
+<div id="app" hidden>
+  <header>
+    <p class="marca">{{AGENCIA}}</p>
+    <nav>
+      <button id="n-pedidos" aria-current="page">Pedidos</button>
+      <button id="n-vendedores">Vendedores</button>
+    </nav>
+    <button id="instalar" class="tenue" hidden>Instalar</button>
+    <button id="salir" class="tenue">Salir</button>
+  </header>
+
+  <main id="v-pedidos">
+    <h1 class="oculto">Pedidos Flex</h1>
+    <div id="estados" role="group" aria-label="Filtrar por estado"></div>
+    <div class="filtros">
+      <div id="periodos" role="group" aria-label="Fecha de entrega"></div>
+      <select id="vendedor" aria-label="Vendedor"><option value="">Todos los vendedores</option></select>
+      <input id="q" type="search" placeholder="Nombre, dirección o n° de venta" aria-label="Buscar" autocomplete="off">
+    </div>
+    <p id="aviso" class="aviso" role="status" hidden></p>
+    <p class="linea"><span id="resumen" role="status"></span><button id="actualizar" class="tenue">Actualizar</button></p>
+    <ul id="lista"></ul>
+    <button id="mas" class="boton claro" hidden>Mostrar más</button>
+  </main>
+
+  <main id="v-vendedores" hidden>
+    <h1>Vendedores</h1>
+    <p class="nota">Agregá un vendedor y mandale su link. Cuando conecta su Mercado Libre, sus envíos Flex aparecen solos en Pedidos.</p>
+    <form id="f-vendedor">
+      <input id="nombre" placeholder="Nombre del vendedor" aria-label="Nombre del vendedor" maxlength="80" autocomplete="off" required>
+      <button class="boton">Agregar</button>
+    </form>
+    <p id="e-vendedor" class="error" role="alert"></p>
+    <ul id="vendedores"></ul>
+  </main>
+</div>
+
+<dialog id="quitar" aria-labelledby="q-titulo">
+  <h2 id="q-titulo"></h2>
+  <p>Se desconecta su cuenta y sus pedidos dejan de verse acá. En Mercado Libre no se borra nada.</p>
+  <div><button id="q-no" class="boton claro">Cancelar</button><button id="q-si" class="boton peligro">Quitar</button></div>
+</dialog>
+<dialog id="instalar-ios" aria-labelledby="i-titulo">
+  <h2 id="i-titulo">Instalar en iPhone o iPad</h2>
+  <p>Tocá Compartir en el navegador y elegí “Agregar a inicio”. La app queda con su ícono, como cualquier otra.</p>
+  <div><button id="i-cerrar" class="boton">Entendido</button></div>
+</dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

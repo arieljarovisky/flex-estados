@@ -1,0 +1,31 @@
+# Estados Flex
+
+Una agencia ve en una sola lista los envíos Flex de todos sus vendedores y los filtra por estado, fecha de entrega, vendedor o texto. Solo lee: no cambia nada en Mercado Libre.
+
+Necesita Node 22.13 o más nuevo. No tiene dependencias que instalar.
+
+## Publicarla en Railway
+
+1. Creá un servicio con este repositorio (usa el Dockerfile) y sumale un volumen montado en `/data`. Dejá una sola réplica.
+2. Cargá las variables de `.env.example`.
+3. En la app de Mercado Libre configurá:
+   - Redirect URI: `https://TU-DOMINIO/conectar/listo`
+   - Notificaciones: `https://TU-DOMINIO/ml/avisos`, tópicos `orders_v2` y `shipments`
+   - Permisos: lectura y acceso offline, con PKCE activado
+4. Entrá, agregá un vendedor y mandale su link.
+
+Cada agencia va en su propia instalación, con su base y su clave.
+
+## Instalarla en el celular
+
+Es una PWA: en Android y en computadora aparece el botón Instalar; en iPhone, Compartir → Agregar a inicio. Necesita https. Sin señal la app abre igual y avisa, pero los pedidos no se guardan en el teléfono porque tienen datos de compradores.
+
+## Cómo se actualiza
+
+Mercado Libre avisa cada cambio. Además, se revisa todo cada 3 minutos por si se pierde un aviso. Al conectar un vendedor se traen sus ventas de los últimos 30 días.
+
+## Comandos
+
+- `npm start`: arranca la app
+- `npm test`: corre las pruebas contra un Mercado Libre simulado
+- `node demo/armar.js`: arma la demo sin servidor en `demo/demo.html`
